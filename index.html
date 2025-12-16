@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <title>Arka Web Announcer + YouTube</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #020617;
+      color: #e5e7eb;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+    }
+    .container {
+      width: 100%;
+      max-width: 520px;
+      padding: 24px 16px 48px;
+    }
+    h1 {
+      font-size: 24px;
+      margin: 0 0 4px;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: #9ca3af;
+      margin-bottom: 20px;
+    }
+    label {
+      font-size: 13px;
+      color: #d1d5db;
+      display: block;
+      margin-bottom: 6px;
+    }
+    input[type="number"],
+    input[type="file"],
+    input[type="text"] {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #374151;
+      background: #020617;
+      color: #e5e7eb;
+      font-size: 14px;
+    }
+    input:focus {
+      outline: 1px solid #60a5fa;
+      border-color: #60a5fa;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    button {
+      border: none;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .btn-primary {
+      background: #22c55e;
+      color: #022c22;
+    }
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    .btn-secondary {
+      background: #1f2937;
+      color: #e5e7eb;
+    }
+    .btn-danger {
+      background: #b91c1c;
+      color: #fee2e2;
+    }
+    .section {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid #1f2937;
+    }
+    .status {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #9ca3af;
+      white-space: pre-line;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 8px 0 0;
+      max-height: 180px;
+      overflow-y: auto;
+      border-radius: 6px;
+      border: 1px solid #1f2937;
+      background: #020617;
+    }
+    li {
+      font-size: 13px;
+      padding: 6px 10px;
+      border-bottom: 1px solid #111827;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    li:last-child {
+      border-bottom: none;
+    }
+    .file-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 260px;
+    }
+    .badge {
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      background: #0f172a;
+      color: #cbd5f5;
+    }
+    .yt-frame-wrapper {
+      margin-top: 8px;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #020617;
+      border-radius: 8px;
+      border: 1px solid #1f2937;
+      overflow: hidden;
+    }
+    #yt-placeholder {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      color: #6b7280;
+    }
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Arka Web Announcer</h1>
+    <div class="subtitle">
+      Pagină privată: YouTube de fundal + anunțuri MP3 la interval (tab-ul trebuie să rămână deschis).
+    </div>
+
+    <!-- YouTube Player -->
+    <div class="section">
+      <label for="youtubeInput">Link / ID YouTube (muzică de fundal)</label>
+      <div class="row">
+        <input id="youtubeInput" type="text" placeholder="ex: https://www.youtube.com/watch?v=dQw4w9WgXcQ" />
+        <button id="loadYoutubeBtn" class="btn-secondary">Încarcă</button>
+      </div>
+      <div class="yt-frame-wrapper">
+        <div id="yt-placeholder">Introdu un link YouTube și apasă „Încarcă”.</div>
+        <div id="playerContainer"></div>
+      </div>
+      <div style="font-size:11px;color:#6b7280;margin-top:4px;">
+        Controlezi manual prima dată play-ul. La anunțuri, playerul va fi pus pe pauză și repornit automat.
+      </div>
+    </div>
+
+    <!-- Interval -->
+    <div class="section">
+      <label for="intervalInput">Interval anunț (minute)</label>
+      <div class="row">
+        <input id="intervalInput" type="number" min="1" value="30" />
+        <button id="saveIntervalBtn" class="btn-secondary">Salvează</button>
+      </div>
+    </div>
+
+    <!-- Upload -->
+    <div class="section">
+      <label for="fileInput">Fișiere MP3 pentru anunțuri</label>
+      <input id="fileInput" type="file" accept="audio/mpeg,audio/mp3" multiple />
+      <ul id="fileList"></ul>
+    </div>
+
+    <!-- Control -->
+    <div class="section">
+      <div class="row">
+        <button id="startBtn" class="btn-primary">Pornire serviciu</button>
+        <button id="stopBtn" class="btn-danger">Oprire</button>
+      </div>
+      <div id="status" class="status"></div>
+    </div>
+
+    <!-- Audio element (ascuns) -->
+    <audio id="announcementAudio" preload="auto"></audio>
+  </div>
+
+  <!-- YouTube IFrame API -->
+  <script src="https://www.youtube.com/iframe_api"></script>
+
+  <script>
+    // --- Elemente UI ---
+    const intervalInput = document.getElementById('intervalInput');
+    const saveIntervalBtn = document.getElementById('saveIntervalBtn');
+    const fileInput = document.getElementById('fileInput');
+    const fileListEl = document.getElementById('fileList');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const statusEl = document.getElementById('status');
+    const audioEl = document.getElementById('announcementAudio');
+    const youtubeInput = document.getElementById('youtubeInput');
+    const loadYoutubeBtn = document.getElementById('loadYoutubeBtn');
+    const playerContainer = document.getElementById('playerContainer');
+    const ytPlaceholder = document.getElementById('yt-placeholder');
+
+    let announcementFiles = [];
+    let intervalId = null;
+
+    // YouTube player object (de la IFrame API)
+    let ytPlayer = null;
+    let lastYoutubeId = null;
+
+    function logStatus(text) {
+      const now = new Date().toLocaleTimeString();
+      statusEl.textContent = `[${now}] ${text}`;
+      console.log('[Arka Web Announcer]', text);
+    }
+
+    // --- YouTube: extrage ID ---
+    function extractYoutubeId(urlOrId) {
+      const raw = (urlOrId || '').trim();
+      if (!raw) return '';
+
+      if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) return raw;
+
+      try {
+        const url = new URL(raw);
+        if (url.searchParams.get('v')) return url.searchParams.get('v');
+        if (url.hostname.includes('youtu.be')) {
+          return url.pathname.replace('/', '');
+        }
+      } catch (_) {}
+
+      return raw;
+    }
+
+    // IFrame API cere funcție globală onYouTubeIframeAPIReady
+    function onYouTubeIframeAPIReady() {
+      // nu creăm player aici, îl vom crea când user apasă „Încarcă”
+      console.log('YouTube IFrame API ready');
+    }
+    window.onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
+
+    // Creează / recreează playerul YouTube
+    function loadYoutubePlayer(videoId) {
+      lastYoutubeId = videoId;
+      ytPlaceholder.style.display = 'none';
+      playerContainer.innerHTML = ''; // curăță
+
+      const div = document.createElement('div');
+      div.id = 'yt-player';
+      playerContainer.appendChild(div);
+
+      ytPlayer = new YT.Player('yt-player', {
+        width: '100%',
+        height: '100%',
+        videoId: videoId,
+        playerVars: {
+          autoplay: 0,
+          controls: 1,
+          rel: 0
+        },
+        events: {
+          onReady: () => {
+            logStatus('YouTube gata: ' + videoId + '. Dă play pentru a porni muzica.');
+          }
+        }
+      });
+    }
+
+    loadYoutubeBtn.addEventListener('click', () => {
+      const id = extractYoutubeId(youtubeInput.value);
+      if (!id) {
+        alert('Te rog introdu un link sau ID YouTube valid.');
+        return;
+      }
+      if (typeof YT === 'undefined' || typeof YT.Player === 'undefined') {
+        alert('YouTube API încă nu este încărcat. Mai așteaptă 1-2 secunde și încearcă din nou.');
+        return;
+      }
+      loadYoutubePlayer(id);
+    });
+
+    // --- Interval save/load ---
+    function getSavedIntervalMinutes() {
+      const stored = window.localStorage.getItem('arka_interval_min');
+      const num = stored ? parseInt(stored, 10) : NaN;
+      return Number.isFinite(num) && num > 0 ? num : 30;
+    }
+    intervalInput.value = getSavedIntervalMinutes();
+    saveIntervalBtn.addEventListener('click', () => {
+      const val = parseInt(intervalInput.value, 10);
+      if (!Number.isFinite(val) || val <= 0) {
+        alert('Interval minim 1 minut.');
+        return;
+      }
+      window.localStorage.setItem('arka_interval_min', String(val));
+      logStatus('Interval salvat: ' + val + ' minute.');
+    });
+
+    // --- File upload ---
+    function renderFileList() {
+      fileListEl.innerHTML = '';
+      if (!announcementFiles.length) {
+        fileListEl.innerHTML = '<li><span class="file-name">Niciun fișier încărcat.</span></li>';
+        return;
+      }
+      announcementFiles.forEach((file, index) => {
+        const li = document.createElement('li');
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'file-name';
+        nameSpan.textContent = file.name;
+
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = Math.round(file.size / 1024) + ' KB';
+
+        const delBtn = document.createElement('button');
+        delBtn.textContent = 'Șterge';
+        delBtn.className = 'btn-secondary';
+        delBtn.style.fontSize = '11px';
+        delBtn.onclick = () => {
+          announcementFiles.splice(index, 1);
+          renderFileList();
+        };
+
+        li.appendChild(nameSpan);
+        li.appendChild(badge);
+        li.appendChild(delBtn);
+        fileListEl.appendChild(li);
+      });
+    }
+
+    fileInput.addEventListener('change', (event) => {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+
+      const onlyMp3 = files.filter(f =>
+        f.type === 'audio/mpeg' || f.name.toLowerCase().endsWith('.mp3')
+      );
+      if (!onlyMp3.length) {
+        alert('Te rog selectează fișiere MP3.');
+        return;
+      }
+
+      announcementFiles = announcementFiles.concat(onlyMp3);
+      renderFileList();
+      logStatus('Încărcate ' + onlyMp3.length + ' fișiere MP3.');
+      fileInput.value = '';
+    });
+
+    // --- Play random announcement, cu pauză/resume YouTube ---
+    async function playRandomAnnouncement() {
+      if (!announcementFiles.length) {
+        logStatus('Nu există fișiere în listă, nu pot reda anunț.');
+        return;
+      }
+
+      const randomIndex = Math.floor(Math.random() * announcementFiles.length);
+      const file = announcementFiles[randomIndex];
+
+      logStatus('Redau anunț: ' + file.name);
+
+      // 1. Pauză YouTube dacă există player
+      try {
+        if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+          ytPlayer.pauseVideo();
+        }
+      } catch (e) {
+        console.warn('Nu am putut pune pe pauză YouTube:', e);
+      }
+
+      // 2. Oprește audio precedent și redă anunțul
+      try { audioEl.pause(); } catch (e) {}
+
+      const objectUrl = URL.createObjectURL(file);
+      audioEl.src = objectUrl;
+      audioEl.currentTime = 0;
+
+      try {
+        await audioEl.play();
+      } catch (err) {
+        console.error('Play error:', err);
+        logStatus('Browserul a blocat autoplay. Dă click pe Pornire după ce ai interacționat cu pagina.');
+      }
+
+      audioEl.onended = () => {
+        URL.revokeObjectURL(objectUrl);
+        logStatus('Anunț terminat: ' + file.name);
+
+        // 3. Repornește YouTube dacă există
+        try {
+          if (ytPlayer && typeof ytPlayer.playVideo === 'function') {
+            ytPlayer.playVideo();
+          }
+        } catch (e) {
+          console.warn('Nu am putut reporni YouTube:', e);
+        }
+      };
+    }
+
+    // --- Start / Stop service ---
+    startBtn.addEventListener('click', async () => {
+      if (!announcementFiles.length) {
+        alert('Încarcă cel puțin un fișier MP3 înainte să pornești serviciul.');
+        return;
+      }
+      const minutes = parseInt(intervalInput.value, 10);
+      if (!Number.isFinite(minutes) || minutes <= 0) {
+        alert('Interval invalid.');
+        return;
+      }
+
+      const ms = minutes * 60 * 1000;
+
+      if (intervalId !== null) {
+        clearInterval(intervalId);
+        intervalId = null;
+      }
+
+      // Primul anunț imediat
+      await playRandomAnnouncement();
+
+      // Restul la interval
+      intervalId = window.setInterval(playRandomAnnouncement, ms);
+
+      startBtn.disabled = true;
+      logStatus('Serviciu pornit. Anunț la fiecare ' + minutes + ' minute.');
+    });
+
+    stopBtn.addEventListener('click', () => {
+      if (intervalId !== null) {
+        clearInterval(intervalId);
+        intervalId = null;
+      }
+      try {
+        audioEl.pause();
+        audioEl.currentTime = 0;
+      } catch (e) {}
+      startBtn.disabled = false;
+      logStatus('Serviciu oprit.');
+    });
+
+    // Init
+    renderFileList();
+    logStatus('Pregătit. Încarcă MP3-uri, setează intervalul și încarcă un link YouTube.');
+  </script>
+</body>
+</html>
