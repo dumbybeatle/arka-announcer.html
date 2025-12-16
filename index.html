@@ -2,7 +2,7 @@
 <html lang="ro">
 <head>
   <meta charset="UTF-8" />
-  <title>Arka Web Announcer + YouTube</title>
+  <title>Arka Web Announcer (MP3 only)</title>
   <style>
     body {
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -29,6 +29,10 @@
       color: #9ca3af;
       margin-bottom: 20px;
     }
+    h2 {
+      font-size: 16px;
+      margin: 12px 0 6px;
+    }
     label {
       font-size: 13px;
       color: #d1d5db;
@@ -36,8 +40,7 @@
       margin-bottom: 6px;
     }
     input[type="number"],
-    input[type="file"],
-    input[type="text"] {
+    input[type="file"] {
       width: 100%;
       box-sizing: border-box;
       padding: 8px 10px;
@@ -99,7 +102,7 @@
       list-style: none;
       padding: 0;
       margin: 8px 0 0;
-      max-height: 180px;
+      max-height: 140px;
       overflow-y: auto;
       border-radius: 6px;
       border: 1px solid #1f2937;
@@ -130,28 +133,9 @@
       background: #0f172a;
       color: #cbd5f5;
     }
-    .yt-frame-wrapper {
-      margin-top: 8px;
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      background: #020617;
-      border-radius: 8px;
-      border: 1px solid #1f2937;
-      overflow: hidden;
-    }
-    #yt-placeholder {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 13px;
+    small {
+      font-size: 11px;
       color: #6b7280;
-    }
-    iframe {
-      width: 100%;
-      height: 100%;
-      border: 0;
     }
   </style>
 </head>
@@ -159,43 +143,35 @@
   <div class="container">
     <h1>Arka Web Announcer</h1>
     <div class="subtitle">
-      Pagină privată: YouTube de fundal + anunțuri MP3 la interval (tab-ul trebuie să rămână deschis).
+      Muzică de fundal + anunțuri MP3 la interval, cu fade‑out / fade‑in (tab-ul trebuie să rămână deschis).
     </div>
 
-    <!-- YouTube Player -->
+    <!-- Muzică de fundal -->
     <div class="section">
-      <label for="youtubeInput">Link / ID YouTube (muzică de fundal)</label>
-      <div class="row">
-        <input id="youtubeInput" type="text" placeholder="ex: https://www.youtube.com/watch?v=dQw4w9WgXcQ" />
-        <button id="loadYoutubeBtn" class="btn-secondary">Încarcă</button>
-      </div>
-      <div class="yt-frame-wrapper">
-        <div id="yt-placeholder">Introdu un link YouTube și apasă „Încarcă”.</div>
-        <div id="playerContainer"></div>
-      </div>
-      <div style="font-size:11px;color:#6b7280;margin-top:4px;">
-        Controlezi manual prima dată play-ul. La anunțuri, playerul va fi pus pe pauză și repornit automat.
-      </div>
+      <h2>Muzică de fundal</h2>
+      <label for="bgInput">Fișiere MP3 (playlist)</label>
+      <input id="bgInput" type="file" accept="audio/mpeg,audio/mp3" multiple />
+      <ul id="bgList"></ul>
+      <small>Pornirea se face automat când apeși „Pornire serviciu”.</small>
     </div>
 
-    <!-- Interval -->
+    <!-- Anunțuri -->
     <div class="section">
+      <h2>Anunțuri</h2>
+      <label for="annInput">Fișiere MP3 pentru anunțuri</label>
+      <input id="annInput" type="file" accept="audio/mpeg,audio/mp3" multiple />
+      <ul id="annList"></ul>
+    </div>
+
+    <!-- Interval + control -->
+    <div class="section">
+      <h2>Setări & control</h2>
       <label for="intervalInput">Interval anunț (minute)</label>
       <div class="row">
         <input id="intervalInput" type="number" min="1" value="30" />
         <button id="saveIntervalBtn" class="btn-secondary">Salvează</button>
       </div>
-    </div>
 
-    <!-- Upload -->
-    <div class="section">
-      <label for="fileInput">Fișiere MP3 pentru anunțuri</label>
-      <input id="fileInput" type="file" accept="audio/mpeg,audio/mp3" multiple />
-      <ul id="fileList"></ul>
-    </div>
-
-    <!-- Control -->
-    <div class="section">
       <div class="row">
         <button id="startBtn" class="btn-primary">Pornire serviciu</button>
         <button id="stopBtn" class="btn-danger">Oprire</button>
@@ -203,131 +179,44 @@
       <div id="status" class="status"></div>
     </div>
 
-    <!-- Audio element (ascuns) -->
-    <audio id="announcementAudio" preload="auto"></audio>
+    <!-- Audio elements (ascunse) -->
+    <audio id="bgAudio" preload="auto" loop></audio>
+    <audio id="annAudio" preload="auto"></audio>
   </div>
 
-  <!-- YouTube IFrame API -->
-  <script src="https://www.youtube.com/iframe_api"></script>
-
   <script>
-    // --- Elemente UI ---
+    // Elemente
+    const bgInput = document.getElementById('bgInput');
+    const annInput = document.getElementById('annInput');
+    const bgListEl = document.getElementById('bgList');
+    const annListEl = document.getElementById('annList');
     const intervalInput = document.getElementById('intervalInput');
     const saveIntervalBtn = document.getElementById('saveIntervalBtn');
-    const fileInput = document.getElementById('fileInput');
-    const fileListEl = document.getElementById('fileList');
     const startBtn = document.getElementById('startBtn');
     const stopBtn = document.getElementById('stopBtn');
     const statusEl = document.getElementById('status');
-    const audioEl = document.getElementById('announcementAudio');
-    const youtubeInput = document.getElementById('youtubeInput');
-    const loadYoutubeBtn = document.getElementById('loadYoutubeBtn');
-    const playerContainer = document.getElementById('playerContainer');
-    const ytPlaceholder = document.getElementById('yt-placeholder');
+    const bgAudio = document.getElementById('bgAudio');
+    const annAudio = document.getElementById('annAudio');
 
-    let announcementFiles = [];
-    let intervalId = null;
-
-    // YouTube player object (de la IFrame API)
-    let ytPlayer = null;
-    let lastYoutubeId = null;
+    let bgFiles = [];
+    let annFiles = [];
+    let bgIndex = 0;
+    let serviceIntervalId = null;
 
     function logStatus(text) {
       const now = new Date().toLocaleTimeString();
       statusEl.textContent = `[${now}] ${text}`;
-      console.log('[Arka Web Announcer]', text);
+      console.log('[Arka Web]', text);
     }
 
-    // --- YouTube: extrage ID ---
-    function extractYoutubeId(urlOrId) {
-      const raw = (urlOrId || '').trim();
-      if (!raw) return '';
-
-      if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) return raw;
-
-      try {
-        const url = new URL(raw);
-        if (url.searchParams.get('v')) return url.searchParams.get('v');
-        if (url.hostname.includes('youtu.be')) {
-          return url.pathname.replace('/', '');
-        }
-      } catch (_) {}
-
-      return raw;
-    }
-
-    // IFrame API cere funcție globală onYouTubeIframeAPIReady
-    function onYouTubeIframeAPIReady() {
-      // nu creăm player aici, îl vom crea când user apasă „Încarcă”
-      console.log('YouTube IFrame API ready');
-    }
-    window.onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
-
-    // Creează / recreează playerul YouTube
-    function loadYoutubePlayer(videoId) {
-      lastYoutubeId = videoId;
-      ytPlaceholder.style.display = 'none';
-      playerContainer.innerHTML = ''; // curăță
-
-      const div = document.createElement('div');
-      div.id = 'yt-player';
-      playerContainer.appendChild(div);
-
-      ytPlayer = new YT.Player('yt-player', {
-        width: '100%',
-        height: '100%',
-        videoId: videoId,
-        playerVars: {
-          autoplay: 0,
-          controls: 1,
-          rel: 0
-        },
-        events: {
-          onReady: () => {
-            logStatus('YouTube gata: ' + videoId + '. Dă play pentru a porni muzica.');
-          }
-        }
-      });
-    }
-
-    loadYoutubeBtn.addEventListener('click', () => {
-      const id = extractYoutubeId(youtubeInput.value);
-      if (!id) {
-        alert('Te rog introdu un link sau ID YouTube valid.');
+    // -------- LISTE FIȘIERE --------
+    function renderList(list, element) {
+      element.innerHTML = '';
+      if (!list.length) {
+        element.innerHTML = '<li><span class="file-name">Niciun fișier.</span></li>';
         return;
       }
-      if (typeof YT === 'undefined' || typeof YT.Player === 'undefined') {
-        alert('YouTube API încă nu este încărcat. Mai așteaptă 1-2 secunde și încearcă din nou.');
-        return;
-      }
-      loadYoutubePlayer(id);
-    });
-
-    // --- Interval save/load ---
-    function getSavedIntervalMinutes() {
-      const stored = window.localStorage.getItem('arka_interval_min');
-      const num = stored ? parseInt(stored, 10) : NaN;
-      return Number.isFinite(num) && num > 0 ? num : 30;
-    }
-    intervalInput.value = getSavedIntervalMinutes();
-    saveIntervalBtn.addEventListener('click', () => {
-      const val = parseInt(intervalInput.value, 10);
-      if (!Number.isFinite(val) || val <= 0) {
-        alert('Interval minim 1 minut.');
-        return;
-      }
-      window.localStorage.setItem('arka_interval_min', String(val));
-      logStatus('Interval salvat: ' + val + ' minute.');
-    });
-
-    // --- File upload ---
-    function renderFileList() {
-      fileListEl.innerHTML = '';
-      if (!announcementFiles.length) {
-        fileListEl.innerHTML = '<li><span class="file-name">Niciun fișier încărcat.</span></li>';
-        return;
-      }
-      announcementFiles.forEach((file, index) => {
+      list.forEach((file, index) => {
         const li = document.createElement('li');
         const nameSpan = document.createElement('span');
         nameSpan.className = 'file-name';
@@ -342,89 +231,148 @@
         delBtn.className = 'btn-secondary';
         delBtn.style.fontSize = '11px';
         delBtn.onclick = () => {
-          announcementFiles.splice(index, 1);
-          renderFileList();
+          list.splice(index, 1);
+          renderList(list, element);
         };
 
         li.appendChild(nameSpan);
         li.appendChild(badge);
         li.appendChild(delBtn);
-        fileListEl.appendChild(li);
+        element.appendChild(li);
       });
     }
 
-    fileInput.addEventListener('change', (event) => {
-      const files = Array.from(event.target.files || []);
-      if (!files.length) return;
-
-      const onlyMp3 = files.filter(f =>
-        f.type === 'audio/mpeg' || f.name.toLowerCase().endsWith('.mp3')
-      );
-      if (!onlyMp3.length) {
-        alert('Te rog selectează fișiere MP3.');
-        return;
-      }
-
-      announcementFiles = announcementFiles.concat(onlyMp3);
-      renderFileList();
-      logStatus('Încărcate ' + onlyMp3.length + ' fișiere MP3.');
-      fileInput.value = '';
+    bgInput.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []);
+      const mp3 = files.filter(f => f.type === 'audio/mpeg' || f.name.toLowerCase().endsWith('.mp3'));
+      bgFiles = bgFiles.concat(mp3);
+      renderList(bgFiles, bgListEl);
+      logStatus('Încărcat ' + mp3.length + ' fișiere de fundal.');
+      bgInput.value = '';
     });
 
-    // --- Play random announcement, cu pauză/resume YouTube ---
-    async function playRandomAnnouncement() {
-      if (!announcementFiles.length) {
-        logStatus('Nu există fișiere în listă, nu pot reda anunț.');
+    annInput.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []);
+      const mp3 = files.filter(f => f.type === 'audio/mpeg' || f.name.toLowerCase().endsWith('.mp3'));
+      annFiles = annFiles.concat(mp3);
+      renderList(annFiles, annListEl);
+      logStatus('Încărcat ' + mp3.length + ' fișiere de anunț.');
+      annInput.value = '';
+    });
+
+    // -------- INTERVAL --------
+    function getSavedIntervalMinutes() {
+      const stored = window.localStorage.getItem('arka_interval_min');
+      const num = stored ? parseInt(stored, 10) : NaN;
+      return Number.isFinite(num) && num > 0 ? num : 30;
+    }
+    intervalInput.value = getSavedIntervalMinutes();
+
+    saveIntervalBtn.addEventListener('click', () => {
+      const val = parseInt(intervalInput.value, 10);
+      if (!Number.isFinite(val) || val <= 0) {
+        alert('Interval minim 1 minut.');
         return;
       }
+      window.localStorage.setItem('arka_interval_min', String(val));
+      logStatus('Interval salvat: ' + val + ' minute.');
+    });
 
-      const randomIndex = Math.floor(Math.random() * announcementFiles.length);
-      const file = announcementFiles[randomIndex];
-
-      logStatus('Redau anunț: ' + file.name);
-
-      // 1. Pauză YouTube dacă există player
-      try {
-        if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
-          ytPlayer.pauseVideo();
+    // -------- FADE UTILITY --------
+    function fadeAudio(audio, targetVolume, durationMs) {
+      return new Promise((resolve) => {
+        if (!audio) {
+          resolve();
+          return;
         }
-      } catch (e) {
-        console.warn('Nu am putut pune pe pauză YouTube:', e);
-      }
+        const startVol = audio.volume;
+        const endVol = targetVolume;
+        const steps = 10;
+        const stepMs = durationMs / steps;
+        let currentStep = 0;
 
-      // 2. Oprește audio precedent și redă anunțul
-      try { audioEl.pause(); } catch (e) {}
-
-      const objectUrl = URL.createObjectURL(file);
-      audioEl.src = objectUrl;
-      audioEl.currentTime = 0;
-
-      try {
-        await audioEl.play();
-      } catch (err) {
-        console.error('Play error:', err);
-        logStatus('Browserul a blocat autoplay. Dă click pe Pornire după ce ai interacționat cu pagina.');
-      }
-
-      audioEl.onended = () => {
-        URL.revokeObjectURL(objectUrl);
-        logStatus('Anunț terminat: ' + file.name);
-
-        // 3. Repornește YouTube dacă există
-        try {
-          if (ytPlayer && typeof ytPlayer.playVideo === 'function') {
-            ytPlayer.playVideo();
+        const interval = setInterval(() => {
+          currentStep++;
+          const t = currentStep / steps;
+          const newVol = startVol + (endVol - startVol) * t;
+          audio.volume = Math.min(1, Math.max(0, newVol));
+          if (currentStep >= steps) {
+            clearInterval(interval);
+            resolve();
           }
-        } catch (e) {
-          console.warn('Nu am putut reporni YouTube:', e);
-        }
-      };
+        }, stepMs);
+      });
     }
 
-    // --- Start / Stop service ---
+    // -------- MUZICĂ DE FUNDAL --------
+    function playNextBgTrack() {
+      if (!bgFiles.length) return;
+      if (bgIndex >= bgFiles.length) bgIndex = 0;
+
+      const file = bgFiles[bgIndex];
+      bgIndex++;
+
+      const url = URL.createObjectURL(file);
+      bgAudio.src = url;
+      bgAudio.volume = 1;
+      bgAudio.currentTime = 0;
+
+      bgAudio.onended = () => {
+        URL.revokeObjectURL(url);
+        playNextBgTrack();
+      };
+
+      bgAudio.play().then(() => {
+        logStatus('Muzică de fundal: ' + file.name);
+      }).catch(err => {
+        console.error('BG play error', err);
+        logStatus('Browserul a blocat autoplay. Dă play manual după ce pornești serviciul.');
+      });
+    }
+
+    // -------- ANUNȚURI CU FADE --------
+    async function playRandomAnnouncement() {
+      if (!annFiles.length) {
+        logStatus('Nu există fișiere de anunț.');
+        return;
+      }
+      const idx = Math.floor(Math.random() * annFiles.length);
+      const file = annFiles[idx];
+      logStatus('Pregătesc anunț: ' + file.name);
+
+      // Fade-out muzică de fundal
+      await fadeAudio(bgAudio, 0.05, 800);
+
+      // Pornește anunțul
+      const url = URL.createObjectURL(file);
+      annAudio.src = url;
+      annAudio.currentTime = 0;
+      annAudio.volume = 1;
+
+      annAudio.onended = async () => {
+        URL.revokeObjectURL(url);
+        logStatus('Anunț terminat: ' + file.name);
+        // Fade-in muzică de fundal
+        await fadeAudio(bgAudio, 1, 800);
+      };
+
+      try {
+        await annAudio.play();
+        logStatus('Redau anunț: ' + file.name);
+      } catch (err) {
+        console.error('Ann play error', err);
+        logStatus('Browserul a blocat autoplay pentru anunț. Interacționează cu pagina și pornește din nou.');
+      }
+    }
+
+    // -------- START / STOP SERVICIU --------
     startBtn.addEventListener('click', async () => {
-      if (!announcementFiles.length) {
-        alert('Încarcă cel puțin un fișier MP3 înainte să pornești serviciul.');
+      if (!bgFiles.length) {
+        alert('Încarcă cel puțin un MP3 pentru muzica de fundal.');
+        return;
+      }
+      if (!annFiles.length) {
+        alert('Încarcă cel puțin un MP3 pentru anunțuri.');
         return;
       }
       const minutes = parseInt(intervalInput.value, 10);
@@ -432,40 +380,48 @@
         alert('Interval invalid.');
         return;
       }
-
       const ms = minutes * 60 * 1000;
 
-      if (intervalId !== null) {
-        clearInterval(intervalId);
-        intervalId = null;
+      // oprește setup anterior
+      if (serviceIntervalId !== null) {
+        clearInterval(serviceIntervalId);
+        serviceIntervalId = null;
       }
 
-      // Primul anunț imediat
-      await playRandomAnnouncement();
+      // pornește muzica de fundal (prima piesă)
+      if (bgAudio.paused) {
+        playNextBgTrack();
+      }
 
-      // Restul la interval
-      intervalId = window.setInterval(playRandomAnnouncement, ms);
+      // setează interval pentru anunțuri
+      serviceIntervalId = window.setInterval(playRandomAnnouncement, ms);
+
+      // primul anunț opțional: imediat sau la primul interval
+      await playRandomAnnouncement();
 
       startBtn.disabled = true;
       logStatus('Serviciu pornit. Anunț la fiecare ' + minutes + ' minute.');
     });
 
     stopBtn.addEventListener('click', () => {
-      if (intervalId !== null) {
-        clearInterval(intervalId);
-        intervalId = null;
+      if (serviceIntervalId !== null) {
+        clearInterval(serviceIntervalId);
+        serviceIntervalId = null;
       }
       try {
-        audioEl.pause();
-        audioEl.currentTime = 0;
+        bgAudio.pause();
+        annAudio.pause();
+        bgAudio.currentTime = 0;
+        annAudio.currentTime = 0;
       } catch (e) {}
       startBtn.disabled = false;
       logStatus('Serviciu oprit.');
     });
 
-    // Init
-    renderFileList();
-    logStatus('Pregătit. Încarcă MP3-uri, setează intervalul și încarcă un link YouTube.');
+    // INIT
+    renderList(bgFiles, bgListEl);
+    renderList(annFiles, annListEl);
+    logStatus('Pregătit. Încarcă MP3-uri pentru fundal și anunțuri, setează intervalul și apasă „Pornire serviciu”.');
   </script>
 </body>
 </html>
